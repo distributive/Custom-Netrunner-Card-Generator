@@ -1,0 +1,235 @@
+<!DOCTYPE HTML>
+<html lang="en">
+  <head>
+    <title>Netrunner Custom Card Creator</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+    <!-- Favicons -->
+    <link rel="icon" sizes="512x512" href="/static/favicon/android-chrome-512x512.png">
+    <link rel="icon" sizes="192x192" href="/static/favicon/android-chrome-192x192.png">
+    <link rel="icon" sizes="180x180" href="/static/favicon/apple-touch-icon.png">
+    <link rel="icon" sizes="32x32" href="/static/favicon/favicon-32x32.png">
+    <link rel="icon" sizes="16x16" href="/static/favicon/favicon-16x16.png">
+    <link rel="shortcut icon" sizes="196x196" href="/static/favicon/favicon-196.png">
+    <!-- CSS -->
+		<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-rbsA2VBKQhggwzxH7pPCaAqO46MgnOM80zW1RWuH61DGLwZJEdK2Kadq2F9CUG65" crossorigin="anonymous">
+    <link rel="stylesheet" href="/static/css/main.css" />
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.2.1/css/all.min.css">
+    <!-- Font imports -->
+    <link href="https://fonts.googleapis.com/css2?family=Happy+Monkey&family=Space+Grotesk&display=swap" rel="stylesheet">
+    <!-- JQuery -->
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <!-- Custom JS -->
+    <script src="static/js/parameters.js"></script>
+    <!-- Web manifest -->
+    <link href="/site.webmanifest" rel="manifest">
+  </head>
+
+  <body>
+    <div class="container container">
+      <!-- Header -->
+      <header class="font-size-40 mb-3 pt-5 pb-1 ps-2">
+        <h1>
+          <a href="https://sahasra.run/" class="text-decoration-none font-scifi">Sahasra.run</a>
+        </h1>
+      </header>
+      <!-- Content -->
+      <h2>Netrunner Custom Card Creator</h2>
+      <div class="row">
+        <div class="col-8">
+          <p class="mb-2">This is a WIP tool for generating rudimentary Netrunner custom cards and alt arts.</p>
+          <p class="mb-2">You can insert Netrunner icons by encasing them in curly braces, e.g. {click}. Text effects (bolding, italics, etc) are currently unsupported. You can support this project by making beautiful things, Netrunner-related or otherwise.</p>
+          <p class="mb-2">I cannot stop you using LLM-generated images with this tool, but know that I think less of you for asking.</p>
+          <p>These frames were created by and used with the permission of <a href="https://drive.google.com/drive/folders/1RaM2SsadeKytis-e-NcNQHxfs-LCghC4?usp=sharing">RecklessKat</a>.</p>
+          <form id="parameters">
+            <!-- FACTION/TYPE -->
+            <div class="row gx-1">
+              <div class="col">
+                <select name="faction" id="faction" title="Select the faction of your card">
+                  <option value="anarch">Anarch</option>
+                  <option value="criminal">Criminal</option>
+                  <option value="shaper">Shaper</option>
+                  <option value="neutral-runner">Neutral Runner</option>
+                  <option value="apex">Apex</option>
+                  <option value="adam">Adam</option>
+                  <option value="sunny-lebeau">Sunny</option>
+                  <option value="haas-bioroid">HB</option>
+                  <option value="jinteki">Jinteki</option>
+                  <option value="nbn">NBN</option>
+                  <option value="weyland-consortium">Weyland</option>
+                  <option value="neutral-corp">Neutral Corp</option>
+                </select>
+              </div>
+              <div class="col">
+                <select name="runner-card-type" id="runner-card-type" title="Select the type of your card">
+                  <option value="runner-identity">Identity</option>
+                  <option value="event">Event</option>
+                  <option value="hardware">Hardware</option>
+                  <option value="program">Program</option>
+                  <option value="resource">Resource</option>
+                </select>
+                <select name="corp-card-type" id="corp-card-type" title="Select the type of your card">
+                  <option value="corp-identity">Identity</option>
+                  <option value="agenda">Agenda</option>
+                  <option value="asset">Asset</option>
+                  <option value="ice">Ice</option>
+                  <option value="operation">Operation</option>
+                  <option value="upgrade">Upgrade</option>
+                </select>
+              </div>
+            </div>
+            <!-- STATS -->
+            <div class="row mt-1 gx-1">
+              <div class="col event hardware program resource asset ice operation upgrade">
+                <input name="play-cost" id="play-cost" placeholder="Play cost…" title="Enter the play cost of your card">
+                <input name="install-cost" id="install-cost" placeholder="Install cost…" title="Enter the install cost of your card">
+                <input name="rez-cost" id="rez-cost" placeholder="Rez cost…" title="Enter the rez cost of your card">
+              </div>
+              <div class="col program">
+                <input name="mu-cost" id="mu-cost" placeholder="MU cost…" title="Enter the MU cost of your program">
+              </div>
+              <div class="col program ice">
+                <input name="strength" id="strength" placeholder="Strength…" title="Enter the strength of your card">
+              </div>
+              <div class="col agenda">
+                <input name="agenda-points" id="agenda-points" placeholder="Agenda points…" title="Enter the points value of your agenda">
+              </div>
+              <div class="col agenda">
+                <input name="advancement-requirement" id="advancement-requirement" placeholder="Advancement requirement…" title="Enter the advancement requirement of your agenda">
+              </div>
+              <div class="col asset ice operation upgrade">
+                <input name="trash-cost" id="trash-cost" placeholder="Trash cost…" title="Enter the trash cost of your card">
+              </div>
+              <div class="col-1 event hardware program resource asset ice operation upgrade">
+                <select name="influence-cost" id="influence-cost" class="col-1" title="Select the influence cost of your card">
+                  <option value="-1">Inf.</option>
+                  <option value="0">0</option>
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                </select>
+              </div>
+              <div class="col runner-identity corp-identity">
+                <input name="min-deck-size" id="min-deck-size" class="col-2" placeholder="Min. decksize…" title="Enter the minimum decksize of your identity">
+              </div>
+              <div class="col runner-identity corp-identity">
+                <input name="max-influence" id="max-influence" class="col-2" placeholder="Max. influence…" title="Enter the maximum influence of your identity">
+              </div>
+              <div class="col runner-identity">
+                <input name="base-link" id="base-link" class="col-2" placeholder="Base link…" title="Enter the base link of your identity">
+              </div>
+              <div class="col runner-identity">
+                <input name="base-mu" id="base-mu" class="col-2" placeholder="Base MU…" title="Enter the base MU limit of your identity">
+              </div>
+            </div>
+            <!-- UNIQUENESS/NAME -->
+            <div class="row mt-1 gx-0">
+              <div id="uniqueness-container" class="col hardware program resource agenda asset ice upgrade">
+                <input type="checkbox" id="uniqueness" name="uniqueness" title="Mark your card as unique">
+              </div>
+              <div class="col">
+                <input name="title" id="title" placeholder="Card name…" title="Enter the name of your card">
+              </div>
+            </div>
+            <!-- SUBTYPES -->
+            <div class="row mt-1">
+              <div class="col">
+                <input name="subtypes" id="subtypes" placeholder="Subtypes…" title="Enter the subtypes of your card, separated by dashes (-)">
+              </div>
+            </div>
+            <!-- CARD TEXT -->
+            <div class="row mt-1">
+              <div class="col">
+                <textarea name="text" id="text" placeholder="Card text…" rows="4" class="w-100" title="Enter the rules text of your card"></textarea>
+              </div>
+            </div>
+            <!-- FLAVOUR TEXT -->
+            <div class="row mt-1">
+              <div class="col">
+                <textarea name="flavour-text" id="flavour-text" placeholder="Flavour text…" rows="2" class="w-100" title="Enter the flavour text of your card"></textarea>
+              </div>
+            </div>
+            <!-- ILLUSTRATOR -->
+            <div class="row mt-1">
+              <div class="col">
+                <input name="illustrator" id="illustrator" placeholder="Illustrator…" title="Enter the illustrator attribution of your card">
+              </div>
+            </div>
+            <!-- ART -->
+            <div class="row mt-1 gx-1">
+              <div class="col">
+                <input name="artLink" id="artLink" placeholder="Art URL…" title="Enter a link to your card's art">
+              </div>
+              <div class="col-1">
+                <input name="artX" id="artX" placeholder="Adj. X…" title="Enter the horizontal offset of your art in pixels (default: 0)">
+              </div>
+              <div class="col-1">
+                <input name="artY" id="artY" placeholder="Adj. Y…" title="Enter the vertical offset of your art in pixels (default: 0)">
+              </div>
+              <div class="col-1">
+                <input name="artW" id="artW" placeholder="Width…" title="Enter the width of your art in pixels or a percentage of the original art width (default: 100%)">
+              </div>
+              <div class="col-1">
+                <input name="artR" id="artR" placeholder="Rot…" title="Enter the rotation of your art in degrees (default: 0)">
+              </div>
+            </div>
+            <!-- SUBMIT -->
+            <div class="row mt-1">
+              <div class="col">
+                <input type="submit" name="submit" id="submit" value="Generate">
+              </div>
+            </div>
+          </form>
+          <p class="mt-3 mb-2">Full list of supported icons (currently only supported in the rules text):</p>
+          <div class="row gx-5">
+            <div class="col-6">
+              <ul class="my-0">
+                <li>{credit}/{c} <span class="float-end">credit</span></li>
+                <li>{click} <span class="float-end">click</span></li>
+                <li>{recurring}/{rec} <span class="float-end">recurring credit</span></li>
+                <li>{mu} <span class="float-end">MU</span></li>
+                <li>{interrupt}/{int} <span class="float-end">interrupt</span></li>
+                <li>{subroutine}/{sub} <span class="float-end">subroutine</span></li>
+                <li>{trash} <span class="float-end">trash ability</span></li>
+                <li>{link} <span class="float-end">link</span></li>
+                <li>{points} <span class="float-end">agenda points</span></li>
+              </ul>
+            </div>
+            <div class="col-6">
+              <ul class="my-0">
+                <li>{unique}/{u} <span class="float-end">credit</span></li>
+                <li>{anarch} <span class="float-end">anarch faction icon</span></li>
+                <li>{criminal} <span class="float-end">criminal faction icon</span></li>
+                <li>{shaper} <span class="float-end">shaper faction icon</span></li>
+                <li>{hb} <span class="float-end">Haas-Bioroid faction icon</span></li>
+                <li>{jinteki} <span class="float-end">Jinteki faction icon</span></li>
+                <li>{nbn} <span class="float-end">NBN faction icon</span></li>
+                <li>{weyland} <span class="float-end">Weyland faction icon</span></li>
+                <li>->/=> <span class="float-end">flag arrow</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="row">
+            <div class="col-10 offset-1">
+              <img id="preview" src="" />
+            </div>
+            <div class="col mt-4 px-4">
+              <p class="mt-3 mb-2">Upcoming features:</p>
+              <ul class="my-0">
+                <li>Better text formatting options (bold, italics, line spacing, etc)</li>
+                <li>Set icons</li>
+                <li>Alternative templates</li>
+                <li>Batch processing</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

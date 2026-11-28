@@ -1,0 +1,133 @@
+* {
+  font-family: 'Happy Monkey', cursive;
+}
+
+h1,h2,h3,h4,h5,h6 {
+  font-family: 'Space Grotesk', cursive;
+}
+
+p, ol, ul, li {
+  line-height: 1.1em;
+  font-family: 'Space Grotesk', cursive;
+}
+
+/* Header */
+header {
+  background-color: #dadbd6;
+}
+header a {
+  color: black !important;
+}
+header a,
+.card-title {
+  font-family: "Montserrat", sans-serif !important;
+}
+
+/* Parameters */
+#parameters input, #parameters select {
+  width: 100%;
+}
+#parameters input[type=checkbox] {
+  width: 2em;
+  height: 100%;
+}
+#parameters #uniqueness-container {
+  max-width: 35px;
+}
+#parameters .corp,
+#parameters .runner,
+#parameters .corp-identity,
+#parameters .runner-identity,
+#parameters .event,
+#parameters .hardware,
+#parameters .program,
+#parameters .resource,
+#parameters .agenda,
+#parameters .asset,
+#parameters .ice,
+#parameters .operation,
+#parameters .upgrade {
+  display: none;
+}
+#parameters.side-runner .runner {
+  display: inherit;
+}
+#parameters.side-corp .corp {
+  display: inherit;
+}
+#parameters.type-runner-identity .runner-identity {
+  display: inherit;
+}
+#parameters.type-event .event {
+  display: inherit;
+}
+#parameters.type-hardware .hardware {
+  display: inherit;
+}
+#parameters.type-program .program {
+  display: inherit;
+}
+#parameters.type-resource .resource {
+  display: inherit;
+}
+#parameters.type-corp-identity .corp-identity {
+  display: inherit;
+}
+#parameters.type-agenda .agenda {
+  display: inherit;
+}
+#parameters.type-asset .asset {
+  display: inherit;
+}
+#parameters.type-ice .ice {
+  display: inherit;
+}
+#parameters.type-operation .operation {
+  display: inherit;
+}
+#parameters.type-upgrade .upgrade {
+  display: inherit;
+}
+
+/* Preview */
+#preview {
+  border-radius: 15px;
+  height: 480px;
+  /* width: 100%; */
+  margin-left: auto;
+  margin-right: auto;
+  box-shadow: 0 0 16px 0px #000000A0;
+  transition: 0.5s;
+}
+#preview.loading {
+  opacity: 0;
+}
+
+/* Container */
+@media (min-width: 768px) {
+    .container-small {
+        width: 300px;
+    }
+    .container-large {
+        width: 970px;
+    }
+}
+@media (min-width: 992px) {
+    .container-small {
+        width: 500px;
+    }
+    .container-large {
+        width: 1170px;
+    }
+}
+@media (min-width: 1200px) {
+    .container-small {
+        width: 700px;
+    }
+    .container-large {
+        width: 1500px;
+    }
+}
+.container-small, .container-large {
+    max-width: 100%;
+}
