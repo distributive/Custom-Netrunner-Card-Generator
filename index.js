@@ -45,11 +45,11 @@ cron.schedule("* * * * *", function() {
   let tmstamp = Date.now();
   let files = fs.readdirSync(path);
   files.forEach(function(fileName) {
-    fs.stat(`${path}/${fileName}`), function(err, stats) {
+    fs.stat(`${path}/${fileName}`, function(err, stats) {
       if (err) {
         console.error(err);
       } else if (tmstamp - stats.atimeMs > 120000) {
-        unlink(`/static/generated/${file}`);
+        fs.unlink(`${path}/${fileName}`, function() {});
       }
     });
   });
