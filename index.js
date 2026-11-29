@@ -21,9 +21,6 @@ let port = args[0] ? parseInt(args[0]) : 8080;
 // Trust proxies
 app.set("trust proxy", true);
 
-// Static path
-app.use("/static", express.static("static"));
-
 // Post listener
 app.post("*", async function(req, res) {
   try {

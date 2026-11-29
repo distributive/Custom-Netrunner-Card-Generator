@@ -137,7 +137,7 @@ export async function generate(
   // Save
   console.log("Saving...");
   // await out.write(`./generator/out/${fileName}.png`);
-  await out.write(`./static/generated/${fileName}`);
+  await out.write(`./generated/${fileName}`);
   console.log(`Saved to ${fileName}`);
 }
 
