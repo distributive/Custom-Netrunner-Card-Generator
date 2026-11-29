@@ -68,7 +68,13 @@ export async function generate(
   fKimberleyBook = await loadTTF("generator/font/Kimberley Book.ttf");
   // Load base image
   console.log("Generating frame...");
-  let frame = await Jimp.read(`generator/img/${faction.toLowerCase()}-${cardType.toLowerCase()}.png`);
+  const frame = await Jimp.read(`generator/img/${faction.toLowerCase()}-${cardType.toLowerCase()}.png`, {
+    "image/png": { maxResolutionInMP: 100, maxMemoryUsageInMB: 64 },
+    "image/jpeg": { maxResolutionInMP: 100, maxMemoryUsageInMB: 64 },
+    "image/gif": { maxResolutionInMP: 100 },
+    "image/tiff": { maxResolutionInMP: 100 },
+    "image/bmp": { maxResolutionInMP: 100 },
+  });
   let out = new Jimp({ width: frame.width, height: frame.height, color: 0x0 });
   try {
     let art = await Jimp.read(artLink);
