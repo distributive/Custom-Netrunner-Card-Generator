@@ -21,6 +21,9 @@ let port = args[0] ? parseInt(args[0]) : 8080;
 // Trust proxies
 app.set("trust proxy", true);
 
+// Static path
+app.use("/static", express.static("static"));
+
 // Post listener
 app.post("*", async function(req, res) {
   try {
@@ -33,7 +36,7 @@ app.post("*", async function(req, res) {
 
 // Cron job to clear generated images
 cron.schedule("* * * * *", function() {
-  let path = "".concat(__dirname, "/generated");
+  let path = "".concat(__dirname, "/static/generated");
   let tmstamp = Date.now();
   let files = fs.readdirSync(path);
   files.forEach(function(fileName) {
