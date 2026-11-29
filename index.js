@@ -41,7 +41,7 @@ app.post("/generate", async function(req, res) {
 
 // Cron job to clear generated images
 cron.schedule("* * * * *", function() {
-  let path = "".concat(__dirname, "/static/generated");
+  let path = "".concat(__dirname, "/generated");
   let tmstamp = Date.now();
   let files = fs.readdirSync(path);
   files.forEach(function(fileName) {
