@@ -26,8 +26,12 @@ app.use("/static", express.static("static"));
 
 // Post listener
 app.post("*", async function(req, res) {
-  let fileName = await parseParams(req.body);
-  res.send(fileName);
+  try {
+    let fileName = await parseParams(req.body);
+    res.send(fileName);
+  } catch(e) {
+    res.send();
+  }
 });
 
 // Cron job to clear generated images
