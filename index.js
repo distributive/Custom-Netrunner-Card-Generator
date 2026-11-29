@@ -24,17 +24,8 @@ app.set("trust proxy", true);
 // Static path
 app.use("/static", express.static("static"));
 
-// Pages/redirects
-app.get("/", function (req, res) {
-  let html = fs.readFileSync("".concat(__dirname, "/templates/index.html"), "utf8");
-  res.send(html);
-});
-app.get("*", function (req, res) {
-  res.status(404).redirect("/");
-});
-
 // Post listener
-app.post("/generate", async function(req, res) {
+app.post("*", async function(req, res) {
   let fileName = await parseParams(req.body);
   res.send(fileName);
 });
