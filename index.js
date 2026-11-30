@@ -27,12 +27,14 @@ app.use("/static", express.static("static"));
 // Post listener
 app.post("*", async function(req, res) {
   try {
-    let fileName = await parseParams(req.body);
-    res.send(fileName);
+    let data = await parseParams(req.body);
+    res.send(data);
   } catch(e) {
-    res.send();
+    res.send({ error: "Uncaught exception" });
   }
 });
+
+////////////////////////////////////////////////////////////////////////////////
 
 // Cron job to clear generated images
 cron.schedule("* * * * *", function() {
@@ -103,8 +105,9 @@ async function parseParams(params) {
       artW,
       params.artR ? parseInt(params.artR.toString().slice(0,16)) : 0
     );
-    return fileName;
+    return { fileName: fileName };
   } catch(e) {
     console.error(e);
+    return { error: e.toString() };
   }
 }
