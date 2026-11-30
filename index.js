@@ -30,7 +30,7 @@ app.post("*", async function(req, res) {
     let data = await parseParams(req.body);
     res.send(data);
   } catch(e) {
-    res.send({ error: "Uncaught exception" });
+    res.send({ error: "Internal server error" });
   }
 });
 
