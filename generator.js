@@ -317,27 +317,27 @@ function renderCardText(frame, cardType, text, flavourText) {
   text = text ? text : "";
   flavourText = flavourText ? flavourText : "";
   if (cardType == "runner-identity") {
-    let [_, w, h] = renderText(frame, [110,835], fMinionPro, 32, "black", text, null, "l", 600, 32);
+    let [_, w, h] = text ? renderText(frame, [110,835], fMinionPro, 32, "black", text, null, "l", 600, 32) : [null, 0, -14];
     renderText(frame, [110, 835+14+h], fMinionProItalic, 28, "black", flavourText, null, "l", 600, 28);
   }
   else if (cardType == "corp-identity") {
-    let [_, w, h] = renderText(frame, [70,835], fMinionPro, 32, "black", text, null, "l", 690, 32);
+    let [_, w, h] = text ? renderText(frame, [70,835], fMinionPro, 32, "black", text, null, "l", 690, 32) : [null, 0, -14];
     renderText(frame, [70, 835+14+h], fMinionProItalic, 28, "black", flavourText, null, "l", 690, 28);
   }
   else if (["event", "hardware", "program", "resource"].includes(cardType)) {
-    let [_, w, h] = renderText(frame, [128,687], fMinionPro, 32, "black", text, null, "l", 574, 32);
+    let [_, w, h] = text ? renderText(frame, [128,687], fMinionPro, 32, "black", text, null, "l", 574, 32) : [null, 0, -14];
     renderText(frame, [128, 687+14+h], fMinionProItalic, 28, "black", flavourText, null, "l", 574, 28);
   }
   else if (["agenda", "asset", "upgrade"].includes(cardType)) {
-    let [_, w, h] = renderText(frame, [130,690], fMinionPro, 32, "black", text, null, "l", 574, 32);
+    let [_, w, h] = text ? renderText(frame, [130,690], fMinionPro, 32, "black", text, null, "l", 574, 32) : [null, 0, -14];
     renderText(frame, [130, 690+14+h], fMinionProItalic, 28, "black", flavourText, null, "l", 574, 28);
   }
   else if (cardType == "operation") {
-    let [_, w, h] = renderText(frame, [130,692], fMinionPro, 32, "black", text, null, "l", 574, 32);
+    let [_, w, h] = text ? renderText(frame, [130,692], fMinionPro, 32, "black", text, null, "l", 574, 32) : [null, 0, -14];
     renderText(frame, [130, 692+14+h], fMinionProItalic, 28, "black", flavourText, null, "l", 574, 28);
   }
   else if (cardType == "ice") {
-    let [_, w, h] = renderText(frame, [179,179], fMinionPro, 32, "black", text, null, "l", 500, 32);
+    let [_, w, h] = text ? renderText(frame, [179,179], fMinionPro, 32, "black", text, null, "l", 500, 32) : [null, 0, -14];
     renderText(frame, [179, 179+14+h], fMinionProItalic, 28, "black", flavourText, null, "l", 500, 28);
   }
   return frame;
