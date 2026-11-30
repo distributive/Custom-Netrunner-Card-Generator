@@ -84,7 +84,7 @@ async function parseParams(params) {
     params.artW = params.artW ? params.artW.toString().trim().slice(0,16) : null;
     let artW = params.artW ? params.artW.match(/\d+ *% *$/) ? `${params.artW.match(/\d+/)[0]}%` : parseInt(params.artW) : null;
     // Generate
-    await G.generate(
+    let data = await G.generate(
       fileName,
       params.faction ? params.faction.toString().slice(0,32) : null,
       params.cardType ? params.cardType.toString().slice(0,32) : null,
@@ -109,7 +109,8 @@ async function parseParams(params) {
       artW,
       params.artR ? parseInt(params.artR.toString().slice(0,16)) : 0
     );
-    return { fileName: fileName };
+    console.log(data);
+    return data;
   } catch(e) {
     console.error(e);
     return { error: e.toString() };

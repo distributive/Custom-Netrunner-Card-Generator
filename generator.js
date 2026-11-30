@@ -60,6 +60,7 @@ export async function generate(
   artW,
   artR
 ) {
+  let error = null;
   // Load fonts
   fMinionPro = await loadTTF("generator/font/MinionPro-NSG-Regular.ttf");
   fMinionProItalic = await loadTTF("generator/font/Minion Pro Italic.ttf");
@@ -76,24 +77,27 @@ export async function generate(
     "image/bmp": { maxResolutionInMP: 100 },
   });
   let out = new Jimp({ width: frame.width, height: frame.height, color: 0x0 });
-  try {
-    let art = await Jimp.read(artLink);
-    // artW can be a percentage, defaults to frame width
-    let newWidth = artW ? typeof artW == "number" ? artW : artW.match(/\d+/)[0] / 100 * frame.width : out.width;
-    let newHeight = (newWidth * art.height) / art.width;
-    art.resize({
-      w: newWidth,
-      h: newHeight,
-      mode: ResizeStrategy.bezierInterpolation,
-      premultiplyAlpha: true
-    });
-    art.rotate(-artR);
-    let offsetX = (newWidth - art.width) / 2;
-    let offsetY = (newHeight - art.height) / 2;
-    out = out.blit({ src: art, x: artX + offsetX, y: artY + offsetY });
-  } catch(e) {
-    console.error("Failed to load art");
-    console.error(e);
+  if (artLink) {
+    try {
+      let art = await Jimp.read(artLink);
+      // artW can be a percentage, defaults to frame width
+      let newWidth = artW ? typeof artW == "number" ? artW : artW.match(/\d+/)[0] / 100 * frame.width : out.width;
+      let newHeight = (newWidth * art.height) / art.width;
+      art.resize({
+        w: newWidth,
+        h: newHeight,
+        mode: ResizeStrategy.bezierInterpolation,
+        premultiplyAlpha: true
+      });
+      art.rotate(-artR);
+      let offsetX = (newWidth - art.width) / 2;
+      let offsetY = (newHeight - art.height) / 2;
+      out = out.blit({ src: art, x: artX + offsetX, y: artY + offsetY });
+    } catch(err) {
+      console.error("Failed to load art");
+      console.error(err);
+      error = "Could not read art file";
+    }
   }
   out = out.blit({ src: frame, x: 0, y: 0 });
   // Render details
@@ -141,6 +145,7 @@ export async function generate(
   // await out.write(`./generator/out/${fileName}.png`);
   await out.write(`./static/generated/${fileName}`);
   console.log(`Saved to ${fileName}`);
+  return { fileName: fileName, error: error };
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -158,8 +163,8 @@ function renderCost(frame, cardType, cost) {
 
 function renderMU(frame, cardType, cost) {
   if (cardType == "program") {
-    let pos = cost == 1 ? [87,187] : cost == 4 ? [80,187] : [82,187];
-    renderText(frame, pos, fMonkirta, 50, "white", cost);
+    let pos = cost == 1 ? [-314,187] : cost == 4 ? [-313,187] : [-312,187];
+    renderText(frame, pos, fMonkirta, 50, "white", cost, null, "c");
   }
   return frame;
 }
@@ -179,13 +184,13 @@ async function renderTrashCost(frame, cardType, trashCost) {
   if (["asset", "operation", "upgrade"].includes(cardType)) {
     let iTrashCan = await Jimp.read(trashCan);
     frame.composite(iTrashCan, 0, 0);
-    let pos = trashCost == 1 ? [711,979] : [706,979];
-    renderText(frame, pos, fMonkirta, 50, "black", trashCost);
+    let pos = trashCost == 1 ? [310,979] : [311,979];
+    renderText(frame, pos, fMonkirta, 50, "black", trashCost, null, "c");
   } else if (cardType == "ice") {
     let iTrashCan = await Jimp.read(trashCanIce);
     frame.composite(iTrashCan, 0, 0);
-    let pos = trashCost == 1 ? [649,467] : [643,467];
-    renderText(frame, pos, fMonkirta, 50, "black", trashCost);
+    let pos = trashCost == 1 ? [248,467] : [249,467];
+    renderText(frame, pos, fMonkirta, 50, "black", trashCost, null, "c");
   }
   return frame;
 }
@@ -194,10 +199,10 @@ function renderAgendaStats(frame, cardType, advancementRequirement, agendaPoints
   if (cardType == "agenda") {
     advancementRequirement = advancementRequirement ? advancementRequirement : 3;
     agendaPoints = agendaPoints ? agendaPoints : 2;
-    let pos = advancementRequirement == 1 ? [690,58] : [680,58];
-    renderText(frame, pos, fMonkirta, 90, "black", advancementRequirement);
-    pos = agendaPoints == 1 ? [114,486] : [105,486];
-    renderText(frame, pos, fMonkirta, 90, "black", agendaPoints);
+    let pos = advancementRequirement == 1 ? [296,58] : [299,58];
+    renderText(frame, pos, fMonkirta, 90, "black", advancementRequirement, null, "c");
+    pos = agendaPoints == 1 ? [-280,486] : [-277,486];
+    renderText(frame, pos, fMonkirta, 90, "black", agendaPoints, null, "c");
   }
   return frame;
 }
@@ -260,23 +265,24 @@ function renderIdentityStats(frame, cardType, decksize, influence, link, mu) {
   if (cardType == "runner-identity") {
     decksize = decksize ? decksize : "45";
     influence = influence ? influence : "15";
-    link = link ? link : 0;
-    mu = mu ? mu : 4;
-    let pos = decksize > 49 ? [74,978] : decksize < 40 ? [74,978] : [72,978];
-    renderText(frame, pos, fMonkirta, 55, "black", decksize);
-    pos = influence == 1 ? [706,978] : influence < 10 ? [699,978] : influence < 20 ? [688,978] : influence == 21 ? [688,978] : [681,978];
-    renderText(frame, pos, fMonkirta, 55, "white", influence);
-    pos = link == 1 ? [108,73] : [98,73];
-    renderText(frame, pos, fMonkirta, 80, "white", link);
-    pos = mu == 1 ? [87,187] : mu == 4 ? [80,187] : [82,187];
-    renderText(frame, pos, fMonkirta, 50, "white", mu);
+    link = link == null ? 0 : link;
+    mu = mu == null ? 4 : mu;
+    let offset = decksize == 1 ? -3 : decksize == 4 ? -2 : decksize < 10 ? 0 : decksize < 20 ? -2 : decksize > 39 && decksize < 50 ? -3 : -1;
+    let pos = [-300+offset,978];
+    renderText(frame, pos, fMonkirta, 55, "black", decksize, null, "c");
+    pos = [308+offset,978];
+    renderText(frame, pos, fMonkirta, 55, "white", influence, null, "c");
+    renderText(frame, [-290,75], fMonkirta, 80, "white", link, null, "c");
+    pos = mu == 1 ? [-314,187] : [-313,187];
+    renderText(frame, pos, fMonkirta, 50, "white", mu, null, "c");
   } else if (cardType == "corp-identity") {
     decksize = decksize ? decksize : "45";
     influence = influence ? influence : "15";
-    let pos = decksize > 49 ? [74,682] : decksize < 40 ? [74,682] : [72,682];
-    renderText(frame, pos, fMonkirta, 55, "black", decksize);
-    pos = influence == 1 ? [706,682] : influence < 10 ? [699,682] : influence < 20 ? [688,682] : influence == 21 ? [688,682] : [681,682];
-    renderText(frame, pos, fMonkirta, 55, "white", influence);
+    let offset = decksize == 1 ? -3 : decksize == 4 ? -2 : decksize < 10 ? 0 : decksize < 20 ? -2 : decksize > 39 && decksize < 50 ? -3 : -1;
+    let pos = [-299+offset,682];
+    renderText(frame, pos, fMonkirta, 55, "black", decksize, null, "c");
+    pos = [307+offset,682];
+    renderText(frame, pos, fMonkirta, 55, "white", influence, null, "c");
   }
   return frame;
 }
