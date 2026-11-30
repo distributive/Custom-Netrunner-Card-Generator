@@ -78,17 +78,19 @@ export async function generate(
   let out = new Jimp({ width: frame.width, height: frame.height, color: 0x0 });
   try {
     let art = await Jimp.read(artLink);
-    if (artW) {
-      artW = typeof artW == "number" ? artW : artW.match(/\d+/)[0] / 100 * art.width; // artW can be a percentage
-    }
+    // artW can be a percentage, defaults to frame width
+    let newWidth = artW ? typeof artW == "number" ? artW : artW.match(/\d+/)[0] / 100 * frame.width : out.width;
+    let newHeight = (newWidth * art.height) / art.width;
     art.resize({
-      w: artW ? artW : out.width,
-      h: (artW ? artW : out.width) * out.height / out.width,
+      w: newWidth,
+      h: newHeight,
       mode: ResizeStrategy.bezierInterpolation,
       premultiplyAlpha: true
     });
     art.rotate(-artR);
-    out = out.blit({ src: art, x: artX, y: artY });
+    let offsetX = (newWidth - art.width) / 2;
+    let offsetY = (newHeight - art.height) / 2;
+    out = out.blit({ src: art, x: artX + offsetX, y: artY + offsetY });
   } catch(e) {
     console.error("Failed to load art");
     console.error(e);
