@@ -1,10 +1,22 @@
+"use strict";
+
+////////////////////////////////////////////////////////////////////////////////
+
+// const express = require("express");
 const express = require("express");
 const app = express();
 const http = require("http").createServer(app);
 const cors = require("cors");
 const fs = require("fs");
 const cron = require("node-cron")
-const G = require("./generator.js");
+const Netrunner = require("./generatorNetrunner.js");
+const Generic = require("./generatorGeneric.js");
+const GENERATORS = {
+  netrunner: Netrunner,
+  generic: Generic,
+};
+require("dotenv").config();
+require("./fonts.js").init();
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -14,13 +26,13 @@ let args = process.argv.slice(2);
 // Settings
 app.use(function(req, res, next) {
   res.header("Access-Control-Allow-Origin", "*");
-  res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept");
+  res.header(
+    "Access-Control-Allow-Headers",
+    "Origin, X-Requested-With, Content-Type, Accept"
+  );
   next();
 });
 app.use(express.json());
-
-// Set port to listen to
-let port = args[0] ? parseInt(args[0]) : 8080;
 
 // Trust proxies
 app.set("trust proxy", true);
@@ -34,14 +46,14 @@ app.post("*", async function(req, res) {
     let data = await parseParams(req.body);
     res.send(data);
   } catch(e) {
-    res.send({ error: "Internal server error" });
+    res.send(error("Internal server error"));
   }
 });
 
 ////////////////////////////////////////////////////////////////////////////////
 
 // Cron job to clear generated images
-cron.schedule("* * * * *", function() {
+cron.schedule(process.env.CRON, function() {
   let path = "".concat(__dirname, "/static/generated");
   let tmstamp = Date.now();
   let files = fs.readdirSync(path);
@@ -68,51 +80,37 @@ app.use(function (err, req, res, next) {
 });
 
 // Run server
-http.listen(port, function () {
-  console.log("Listening on *:".concat(port));
+http.listen(process.env.PORT, function () {
+  console.log("Listening on *:".concat(process.env.PORT));
 });
 
 ////////////////////////////////////////////////////////////////////////////////
 
 async function parseParams(params) {
-  let id = params.title.replace(/[^A-Za-z0-9]/g,"");
+  if (!params.template) {
+    return error("Template not specified");
+  }
+  params.template = params.template.toString().slice(0,12).toLowerCase();
+  if (!GENERATORS[params.template]) {
+    return error("Invalid template");
+  }
+  params.title = params.title ? params.title.toString().slice(0,64) : "";
+  const id = params.title.toString().replace(/[^A-Za-z0-9]/g,"");
   // Generate filename
-  let fileName = `${Date.now()}.${id ? id : "untitled"}.png`;
+  const fileName = `${Date.now()}.${id ? id : "untitled"}.png`;
   // Generate
   try {
-    // Allow width to be a percentage
-    params.artW = params.artW ? params.artW.toString().trim().slice(0,16) : null;
-    let artW = params.artW ? params.artW.match(/\d+ *% *$/) ? `${params.artW.match(/\d+/)[0]}%` : parseInt(params.artW) : null;
-    // Generate
-    let data = await G.generate(
-      fileName,
-      params.faction ? params.faction.toString().slice(0,32) : null,
-      params.cardType ? params.cardType.toString().slice(0,32) : null,
-      params.cost ? parseInt(params.cost.toString().slice(0,4)) : 0,
-      params.mu ? parseInt(params.mu.toString().slice(0,4)) : 0,
-      params.strength ? params.strength.toString().slice(0,4) : "0",
-      params.agendaPoints ? params.agendaPoints.toString().slice(0,4) : "0",
-      params.advancementRequirement ? params.advancementRequirement.toString().slice(0,4) : "0",
-      params.trashCost ? params.trashCost.toString().slice(0,4) : null,
-      params.influence ? params.influence.toString().slice(0,4) : 0,
-      params.minDeckSize ? params.minDeckSize.toString().slice(0,4) : "",
-      params.baseLink ? params.baseLink.toString().slice(0,4) : "",
-      params.uniqueness ? params.uniqueness.toString().trim().slice(0,4).toLowerCase() == "true" : false,
-      params.title ? params.title.toString().slice(0,1024) : "",
-      params.subtypes ? params.subtypes.toString().slice(0,512) : "",
-      params.text ? params.text.toString().slice(0,2048) : "",
-      params.flavourText ? params.flavourText.toString().slice(0,1024) : "",
-      params.illustrator ? params.illustrator.toString().slice(0,1024) : "",
-      params.artLink ? params.artLink.toString().slice(0,2048) : "",
-      params.artX ? parseInt(params.artX.toString().slice(0,16)) : 0,
-      params.artY ? parseInt(params.artY.toString().slice(0,16)) : 0,
-      artW,
-      params.artR ? parseInt(params.artR.toString().slice(0,16)) : 0
-    );
+    let data = await GENERATORS[params.template].generate(params, fileName);
     console.log(data);
     return data;
   } catch(e) {
     console.error(e);
-    return { error: e.toString() };
+    return error("Internal server error");
   }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+function error(err) {
+  return { error: err };
 }
