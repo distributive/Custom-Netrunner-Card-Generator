@@ -124,9 +124,9 @@ export async function generate(params, fileName) {
         : [params.title, ""];
       const title = data[0];
       const subtitle = data.slice(1).join(": ");
-      await renderTitle(out, params.cardType, params.unique, params.title, params.subtitle);
+      await renderTitle(out, params.cardType, params.uniqueness, params.title, params.subtitle);
     } else {
-      await renderTitle(out, params.cardType, params.unique, params.title);
+      await renderTitle(out, params.cardType, params.uniqueness, params.title);
     }
   }
   console.log(`Rendering identity stats: ${params.minDeckSize}, ${params.influence}, ${params.baseLink}, ${params.mu}`);
@@ -146,13 +146,13 @@ export async function generate(params, fileName) {
     console.log(`Rendering illustrator: ${params.illustrator}`);
     renderIllustrator(out, params.cardType, params.illustrator);
   }
-  // Crop
-  out = out.crop({ x: 39, y: 37, w: 742, h: 1040 });
   // Save
   console.log("Saving...");
   await out.write(`./static/generated/${fileName}`);
+  out = out.crop({ x: 39, y: 37, w: 742, h: 1040 });
+  await out.write(`./static/generated/cropped-${fileName}`);
   console.log(`Saved to ${fileName}`);
-  return { fileName: fileName, error: error };
+  return { fileName: fileName, croppedFileName: `cropped-${fileName}`, error: error };
 }
 
 ////////////////////////////////////////////////////////////////////////////////

@@ -193,13 +193,13 @@ export async function generate(params, fileName) {
   //   renderIllustrator(out, params.illustrator,
   //     params.valueTL, params.valueTR, params.valueBL, params.valueBR);
   // }
-  // Crop
-  out = out.crop({ x: 39, y: 37, w: 742, h: 1040 });
   // Save
   console.log("Saving...");
   await out.write(`./static/generated/${fileName}`);
+  out = out.crop({ x: 39, y: 37, w: 742, h: 1040 });
+  await out.write(`./static/generated/cropped-${fileName}`);
   console.log(`Saved to ${fileName}`);
-  return { fileName: fileName, error: error };
+  return { fileName: fileName, croppedFileName: `cropped-${fileName}`, error: error };
 }
 
 ////////////////////////////////////////////////////////////////////////////////
