@@ -361,7 +361,7 @@ function renderIllustrator(frame, cardType, illustrator) {
   } else if (["agenda", "asset", "operation", "upgrade"].includes(cardType)) {
     renderText(frame, [128,1032], FONT.fMonkirta, 20, "white", `Illus. ${illustrator}`, null, "l", 600, 28);
   } else if (cardType == "ice") {
-    renderText(frame, [735,-75], FONT.fMonkirta, 20, "white", `Illus. ${illustrator}`, 90, "r", 600, 28);
+    renderText(frame, [735,-370], FONT.fMonkirta, 20, "white", `Illus. ${illustrator}`, 90, "r", 600, 28);
   }
   return frame;
 }
