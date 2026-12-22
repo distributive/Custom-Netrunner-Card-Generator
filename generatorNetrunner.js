@@ -1,4 +1,4 @@
-import { Jimp, HorizontalAlign, ResizeStrategy, loadFont } from "jimp";
+import { Jimp, ResizeStrategy } from "jimp";
 import { loadTTF } from "jimp/load-ttf";
 import { ALIGNMENTS, ROT, renderText, renderTextBox } from "./text.js";
 import { FONT, FONT_FAMILY } from "./fonts.js";
@@ -34,19 +34,25 @@ const diamond = "generator/img/netrunner/unique.png"
 function parse(params) {
   params.faction = params.faction ? params.faction.toString().slice(0,32) : "";
   params.cardType = params.cardType ? params.cardType.toString().slice(0,32) : null;
-  params.cost = params.cost ? params.cost.toString().slice(0,4) : 0;
-  params.mu = params.mu ? params.mu.toString().slice(0,4) : 0;
+  params.cost = params.cost ? params.cost.toString().slice(0,4) : "0";
+  params.mu = params.mu ? params.mu.toString().slice(0,4) : params.cardType == "runner-identity" ? "4" : "1";
   params.strength = params.strength ? params.strength.toString().slice(0,4) : "0";
   params.agendaPoints = params.agendaPoints ? params.agendaPoints.toString().slice(0,4) : "0";
   params.advancementRequirement = params.advancementRequirement ? params.advancementRequirement.toString().slice(0,4) : "0";
   params.trashCost = params.trashCost ? params.trashCost.toString().slice(0,4) : null;
   params.influence = params.influence ? params.influence.toString().slice(0,4) : 0;
   params.minDeckSize = params.minDeckSize ? params.minDeckSize.toString().slice(0,4) : "";
-  params.baseLink = params.baseLink ? params.baseLink.toString().slice(0,4) : "";
+  params.baseLink = params.baseLink ? params.baseLink.toString().slice(0,4) : "0";
   params.uniqueness = params.uniqueness ? params.uniqueness.toString().trim().slice(0,4).toLowerCase() == "true" : false;
   params.subtypes = params.subtypes ? params.subtypes.toString().slice(0,256) : "";
   params.text = params.text ? params.text.toString().slice(0,2048) : "";
   params.flavourText = params.flavourText ? params.flavourText.toString().slice(0,1024) : "";
+  params.defaultSize = params.defaultSize ? parseInt(params.defaultSize.toString().slice(0,4)) : null;
+  params.defaultLineHeight = params.defaultLineHeight ? parseInt(params.defaultLineHeight.toString().slice(0,4)) : null;
+  params.leadingVSpace = params.leadingVSpace ? parseInt(params.leadingVSpace.toString().slice(0,4)) : null;
+  params.defaultSizeFT = params.defaultSizeFT ? parseInt(params.defaultSizeFT.toString().slice(0,4)) : null;
+  params.defaultLineHeightFT = params.defaultLineHeightFT ? parseInt(params.defaultLineHeightFT.toString().slice(0,4)) : null;
+  params.leadingVSpaceFT = params.leadingVSpaceFT ? parseInt(params.leadingVSpaceFT.toString().slice(0,4)) : null;
   params.illustrator = params.illustrator ? params.illustrator.toString().slice(0,1024) : "";
   params.artLink = params.artLink ? params.artLink.toString().slice(0,2048) : "";
   let artW = params.artW ? params.artW.toString().trim().slice(0,16) : null;
@@ -84,10 +90,10 @@ export async function generate(params, fileName) {
         mode: ResizeStrategy.bezierInterpolation,
         premultiplyAlpha: true
       });
-      art.rotate(-artR);
+      art.rotate(-params.artR);
       let offsetX = (newWidth - art.width) / 2;
       let offsetY = (newHeight - art.height) / 2;
-      out = out.blit({ src: art, x: params.artX + offsetX, y: artY + offsetY });
+      out = out.blit({ src: art, x: params.artX + offsetX, y: params.artY + offsetY });
     } catch(err) {
       console.error("Failed to load art");
       console.error(err);
@@ -130,7 +136,12 @@ export async function generate(params, fileName) {
   console.log(`Rendering typeline: ${params.subtypes}`);
   renderTypeLine(out, params.cardType, params.subtypes);
   console.log(`Rendering card text: ${params.text}, ${params.flavourText}`);
-  renderCardText(out, params.cardType, params.text, params.flavourText);
+  renderCardText(
+    out, params.cardType, params.text, params.flavourText,
+    params.defaultLineHeight, params.defaultLineHeightFT,
+    params.defaultSize, params.defaultSizeFT,
+    params.leadingVSpace, params.leadingVSpaceFT
+  );
   if (params.illustrator) {
     console.log(`Rendering illustrator: ${params.illustrator}`);
     renderIllustrator(out, params.cardType, params.illustrator);
@@ -171,7 +182,7 @@ function renderStrength(frame, cardType, strength) {
     renderText(frame, [-288,976], FONT.fMonkirta, 70, "black", strength, null, "c");
   }
   if (cardType == "ice") {
-    renderText(frame, [52,585], FONT.fMonkirta, 70, "black", strength, 90, "c");
+    renderText(frame, [52,434], FONT.fMonkirta, 70, "black", strength, 90, "c");
   }
   return frame;
 }
@@ -308,8 +319,8 @@ function renderTypeLine(frame, cardType, subtypes) {
     let [_, w, h] = renderText(frame, [130,616], FONT.fKimberley, 32, "black", cType);
     renderText(frame, [130+w,616], FONT.fKimberleyBook, 32, "black", subtypes);
   } else if (cardType == "ice") {
-    let [_, w, h] = renderText(frame, [77,242], FONT.fKimberleyBook, 32, "black", subtypes, 90, "r");
-    renderText(frame, [77,242+w], FONT.fKimberley, 32, "black", cType, 90, "r");
+    let [_, w, h] = renderText(frame, [77,242], FONT.fKimberleyBook, 32, "black", subtypes, ROT.R90, "r");
+    renderText(frame, [77,242+w], FONT.fKimberley, 32, "black", cType, ROT.R90, "r");
   } else if (cardType == "operation") {
     let [_, w, h] = renderText(frame, [130,616], FONT.fKimberley, 32, "black", cType);
     renderText(frame, [130+w,616], FONT.fKimberleyBook, 32, "black", subtypes);
@@ -317,33 +328,24 @@ function renderTypeLine(frame, cardType, subtypes) {
   return frame;
 }
 
-function renderCardText(frame, cardType, text, flavourText) {
+function renderCardText(frame, cardType, text, flavourText, lineHeight, ftLineHeight, size, ftSize, leadingVSpace, ftLeadingVSpace) {
   text = text ? text : "";
-  flavourText = flavourText ? flavourText : "";
-  if (cardType == "runner-identity") {
-    let [_, w, h] = text ? renderTextBox(frame, [110,835], 600, 32, FONT_FAMILY.fMinionPro, 32, "black", text) : [null, 0, -14];
-    renderTextBox(frame, [110, 835+14+h], 600, 28, FONT_FAMILY.fMinionPro, 28, "black", flavourText);
-  }
-  else if (cardType == "corp-identity") {
-    let [_, w, h] = text ? renderTextBox(frame, [70,835], 690, 32, FONT_FAMILY.fMinionPro, 32, "black", text) : [null, 0, -14];
-    renderTextBox(frame, [70, 835+14+h], 690, 28, FONT_FAMILY.fMinionPro, 28, "black", flavourText);
-  }
-  else if (["event", "hardware", "program", "resource"].includes(cardType)) {
-    let [_, w, h] = text ? renderTextBox(frame, [128,687], 574, 32, FONT_FAMILY.fMinionPro, 32, "black", text) : [null, 0, -14];
-    renderTextBox(frame, [128, 687+14+h], 574, 28, FONT_FAMILY.fMinionPro, 28, "black", flavourText);
-  }
-  else if (["agenda", "asset", "upgrade"].includes(cardType)) {
-    let [_, w, h] = text ? renderTextBox(frame, [130,690], 574, 32, FONT_FAMILY.fMinionPro, 32, "black", text) : [null, 0, -14];
-    renderTextBox(frame, [130, 690+14+h], 574, 28, FONT_FAMILY.fMinionPro, 28, "black", flavourText);
-  }
-  else if (cardType == "operation") {
-    let [_, w, h] = text ? renderTextBox(frame, [130,692], 574, 32, FONT_FAMILY.fMinionPro, 32, "black", text) : [null, 0, -14];
-    renderTextBox(frame, [130, 692+14+h], 574, 28, FONT_FAMILY.fMinionPro, 28, "black", flavourText);
-  }
-  else if (cardType == "ice") {
-    let [_, w, h] = text ? renderTextBox(frame, [179,179], 500, 32, FONT_FAMILY.fMinionPro, 32, "black", text) : [null, 0, -14];
-    renderTextBox(frame, [179, 179+14+h], 500, 28, FONT_FAMILY.fMinionPro, 28, "black", flavourText);
-  }
+  flavourText = flavourText ? `{i}${flavourText}` : "";
+  lineHeight = lineHeight != null ? lineHeight : 32;
+  ftLineHeight = ftLineHeight != null ? ftLineHeight : 28;
+  size = size != null ? size : 32;
+  ftSize = ftSize != null ? ftSize : 28;
+  leadingVSpace = leadingVSpace ? leadingVSpace : 0;
+  ftLeadingVSpace = ftLeadingVSpace ? ftLeadingVSpace : 0;
+  let layout =
+      cardType == "runner-identity" ? [110, 835, 600]
+    : cardType == "corp-identity" ? [ 70, 835, 690]
+    : ["event", "hardware", "program", "resource"].includes(cardType) ? [128, 687, 574]
+    : ["agenda", "asset", "upgrade"].includes(cardType) ? [130, 690, 574]
+    : cardType == "operation" ? [130, 692, 574]
+    : /* cardType == "ice" */ [179, 179, 500];
+  let [_, w, h] = text ? renderTextBox(frame, [layout[0], layout[1]+leadingVSpace], layout[2], lineHeight, FONT_FAMILY.fMinionPro, size, "black", text) : [null, 0, -14];
+  renderTextBox(frame, [layout[0], layout[1]+14+h+leadingVSpace+ftLeadingVSpace], layout[2], ftLineHeight, FONT_FAMILY.fMinionPro, ftSize, "black", flavourText);
   return frame;
 }
 

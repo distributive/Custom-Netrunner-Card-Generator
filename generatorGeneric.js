@@ -1,6 +1,6 @@
-import { Jimp, HorizontalAlign, ResizeStrategy, loadFont } from "jimp";
-import { ALIGNMENTS, ROT, renderText } from "./text.js";
-import { FONT } from "./fonts.js";
+import { Jimp, ResizeStrategy } from "jimp";
+import { ALIGNMENTS, ROT, renderText, renderTextBox } from "./text.js";
+import { FONT, FONT_FAMILY } from "./fonts.js";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -38,6 +38,12 @@ function parse(params) {
   params.valueBR = params.valueBR ? params.valueBR.toString().slice(0,4) : null;
   params.text = params.text ? params.text.toString().slice(0,2048) : "";
   params.flavourText = params.flavourText ? params.flavourText.toString().slice(0,1024) : "";
+  params.defaultSize = params.defaultSize ? parseInt(params.defaultSize.toString().slice(0,4)) : null;
+  params.defaultLineHeight = params.defaultLineHeight ? parseInt(params.defaultLineHeight.toString().slice(0,4)) : null;
+  params.leadingVSpace = params.leadingVSpace ? parseInt(params.leadingVSpace.toString().slice(0,4)) : null;
+  params.defaultSizeFT = params.defaultSizeFT ? parseInt(params.defaultSizeFT.toString().slice(0,4)) : null;
+  params.defaultLineHeightFT = params.defaultLineHeightFT ? parseInt(params.defaultLineHeightFT.toString().slice(0,4)) : null;
+  params.leadingVSpaceFT = params.leadingVSpaceFT ? parseInt(params.leadingVSpaceFT.toString().slice(0,4)) : null;
   params.illustrator = params.illustrator ? params.illustrator.toString().slice(0,1024) : "";
   params.artLink = params.artLink ? params.artLink.toString().slice(0,2048) : "";
   let artW = params.artW ? params.artW.toString().trim().slice(0,16) : null;
@@ -50,7 +56,6 @@ function parse(params) {
 
 export async function generate(params, fileName) {
   params = parse(params);
-  console.log(params);
   let error = null;
   // Load base image
   console.log("Generating frame...");
@@ -128,10 +133,10 @@ export async function generate(params, fileName) {
         mode: ResizeStrategy.bezierInterpolation,
         premultiplyAlpha: true
       });
-      art.rotate(-artR);
+      art.rotate(-params.artR);
       let offsetX = (newWidth - art.width) / 2;
       let offsetY = (newHeight - art.height) / 2;
-      out = out.blit({ src: art, x: params.artX + offsetX, y: artY + offsetY });
+      out = out.blit({ src: art, x: params.artX + offsetX, y: params.artY + offsetY });
     } catch(err) {
       console.error("Failed to load art");
       console.error(err);
@@ -139,19 +144,54 @@ export async function generate(params, fileName) {
     }
   }
   // Render details
-  console.log(`Rendering top-left value: ${params.valueTL}`);
-  renderValueTL(out, params.valueTL);
-  console.log(`Rendering top-left value: ${params.valueTR}`);
-  renderValueTR(out, params.valueTR);
-  console.log(`Rendering top-left value: ${params.valueBL}`);
-  renderValueBL(out, params.valueBL);
-  console.log(`Rendering top-left value: ${params.valueBR}`);
-  renderValueBR(out, params.valueBR);
-  // console.log(`Rendering card text: ${params.text}, ${params.flavourText}`);
-  // renderCardText(out, params.cardType, params.text, params.flavourText);
+  if (params.valueTL) {
+    console.log(`Rendering top-left value: ${params.valueTL}`);
+    renderValueTL(out, params.valueTL);
+  }
+  if (params.valueTR) {
+    console.log(`Rendering top-left value: ${params.valueTR}`);
+    renderValueTR(out, params.valueTR);
+  }
+  if (params.valueBL) {
+    console.log(`Rendering top-left value: ${params.valueBL}`);
+    renderValueBL(out, params.valueBL);
+  }
+  if (params.valueBR) {
+    console.log(`Rendering top-left value: ${params.valueBR}`);
+    renderValueBR(out, params.valueBR);
+  }
+  if (params.topText || params.topSubtext) {
+    console.log(`Rendering top text: ${params.topText}, ${params.topSubtext}`);
+    renderTopText(out, params.topText, params.topSubtext, params.flipTop);
+  }
+  if (params.bottomText || params.bottomSubtext) {
+    console.log(`Rendering bottom text: ${params.bottomText}, ${params.bottomSubtext}`);
+    renderBottomText(out, params.bottomText, params.bottomSubtext, params.flipBottom);
+  }
+  if (params.leftText || params.leftSubtext) {
+    console.log(`Rendering left text: ${params.leftText}, ${params.leftSubtext}`);
+    renderLeftText(out, params.leftText, params.leftSubtext, params.flipLeft);
+  }
+  if (params.rightText || params.rightSubtext) {
+    console.log(`Rendering right text: ${params.rightText}, ${params.rightSubtext}`);
+    renderRightText(out, params.rightText, params.rightSubtext, params.flipRight);
+  }
+  if (params.text || params.flavourText) {
+    console.log(`Rendering card text: ${params.text}, ${params.flavourText}`);
+    renderCardText(
+      out, params.cardType, params.text, params.flavourText,
+      params.defaultLineHeight, params.defaultLineHeightFT,
+      params.defaultSize, params.defaultSizeFT,
+      params.leadingVSpace, params.leadingVSpaceFT,
+      params.rightText || params.rightSubtext,
+      params.bottomText || params.bottomSubtext,
+      params.leftText || params.leftSubtext,
+    );
+  }
   // if (params.illustrator) {
   //   console.log(`Rendering illustrator: ${params.illustrator}`);
-  //   renderIllustrator(out, params.cardType, params.illustrator);
+  //   renderIllustrator(out, params.illustrator,
+  //     params.valueTL, params.valueTR, params.valueBL, params.valueBR);
   // }
   // Crop
   out = out.crop({ x: 39, y: 37, w: 742, h: 1040 });
@@ -185,16 +225,55 @@ function renderValueBR(frame, value) {
   return frame;
 }
 
-async function renderTitle(frame, cardType, unique, title, subtitle) {
-  renderText(frame, [240,73], FONT.fMinionPro, 50, "black", title);
+function renderTopText(frame, text, subtext, flip) {
+  let y1 = flip ? (subtext ? -943 : -943-48) : 68;
+  let y2 = flip ? -1005 : 130;
+  renderText(frame, [0,y1], FONT.fMinionPro, 50, "black", text, flip ? ROT.R180 : ROT.R0, "c");
+  renderText(frame, [0,y2], FONT.fMinionPro, 40, "black", subtext, flip ? ROT.R180 : ROT.R0, "c");
   return frame;
 }
 
-function renderCardText(frame, cardType, text, flavourText) {
+function renderBottomText(frame, text, subtext, flip) {
+  let y1 = flip ? (subtext ? 943 : 943+48) : -68;
+  let y2 = flip ? 1005 : -130;
+  renderText(frame, [0,y1], FONT.fMinionPro, 50, "black", text, flip ? ROT.R0 : ROT.R180, "c");
+  renderText(frame, [0,y2], FONT.fMinionPro, 40, "black", subtext, flip ? ROT.R0 : ROT.R180, "c");
+  return frame;
+}
+
+function renderLeftText(frame, text, subtext, flip) {
+  let y1 = flip ? (subtext ? -648 : -648-48) : 66;
+  let y2 = flip ? -710 : 128;
+  renderText(frame, [y1,0], FONT.fMinionPro, 50, "black", text, flip ? ROT.R270 : ROT.R90, "c");
+  renderText(frame, [y2,0], FONT.fMinionPro, 40, "black", subtext, flip ? ROT.R270 : ROT.R90, "c");
+  return frame;
+}
+
+function renderRightText(frame, text, subtext, flip) {
+  let y1 = flip ? (subtext ? 648 : 648+48) : -66;
+  let y2 = flip ? 710 : -128;
+  renderText(frame, [y1,0], FONT.fMinionPro, 50, "black", text, flip ? ROT.R90 : ROT.R270, "c");
+  renderText(frame, [y2,0], FONT.fMinionPro, 40, "black", subtext, flip ? ROT.R90 : ROT.R270, "c");
+  return frame;
+}
+
+function renderCardText(
+  frame, cardType, text, flavourText,
+  lineHeight, ftLineHeight, size, ftSize, leadingVSpace, ftLeadingVSpace,
+  r, b, l
+) {
   text = text ? text : "";
-  flavourText = flavourText ? flavourText : "";
-  let [_, w, h] = text ? renderText(frame, [110,835], FONT.fMinionPro, 32, "black", text, null, "l", 600, 32) : [null, 0, -14];
-  renderText(frame, [110, 835+14+h], FONT.fMinionProItalic, 28, "black", flavourText, null, "l", 600, 28);
+  flavourText = flavourText ? `{i}${flavourText}` : "";
+  lineHeight = lineHeight != null ? lineHeight : 32;
+  ftLineHeight = ftLineHeight != null ? ftLineHeight : 28;
+  size = size != null ? size : 32;
+  ftSize = ftSize != null ? ftSize : 28;
+  leadingVSpace = leadingVSpace ? leadingVSpace : 0;
+  ftLeadingVSpace = ftLeadingVSpace ? ftLeadingVSpace : 0;
+  let x = l ? 214 : 100;
+  let maxWidth = l ? (r ? 394 : 508) : (r ? 508 : 618);
+  let [_, w, h] = text ? renderTextBox(frame, [x,606+leadingVSpace], maxWidth, lineHeight, FONT_FAMILY.fMinionPro, size, "black", text) : [null, 0, -14];
+  renderTextBox(frame, [x, 606+14+h+leadingVSpace+ftLeadingVSpace], maxWidth, ftLineHeight, FONT_FAMILY.fMinionPro, ftSize, "black", flavourText);
   return frame;
 }
 

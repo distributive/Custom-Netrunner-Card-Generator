@@ -20,36 +20,41 @@ export const ROT = {
 export function renderText(frame, pos, font, size, colour, text, rotation=ROT.R0, alignment="l", maxWidth=null, lineHeight=null) {
   text = decodeIcons(text);
   rotation = rotation ? rotation : ROT.R0;
+  let rotated = ![ROT.R0, ROT.R180].includes(rotation);
   // Precalculate the size of the rendered text
   let options = { size: size };
   if (lineHeight) { options.lineHeight = lineHeight };
   let w = measureText(font, text, options);
   let h = measureTextHeight(font, text, maxWidth, options);
   // Calculate offset
-  // We offset by 10px in both directions to account for large characters (will break with non-orthogonal rotations)
-  let offset = rotation == ROT.R90 ? [-20,20,-20,-20]
-             : rotation == ROT.R180 ? [-20,-20,20,20]
-             : rotation == ROT.R270 ? [20,-20,20,20]
+  // We offset by 20px in both directions to account for large characters (will break with non-orthogonal rotations)
+  let offset = rotation == ROT.R90 ? [20,-20,-20,-20]
+             : rotation == ROT.R180 ? [20,20,20,20]
+             : rotation == ROT.R270 ? [20,20,20,-20]
              : [20,20,-20,-20];
   // Render text
-  let textFrame = new Jimp({ width: frame.width, height: frame.height, color: 0x0 });
+  let textFrame = new Jimp({ width: rotated ? frame.height : frame.width, height: rotated ? frame.width : frame.height, color: 0x0 });
   let params = {
     font: font,
     size: size,
-    x: offset[0],
-    y: offset[1],
+    x: rotated ? offset[1] : offset[0],
+    y: rotated ? offset[0] : offset[1],
     text: { text: text, alignmentX: ALIGNMENTS[alignment] },
-    maxWidth: frame.width,
-    maxHeight: frame.height
+    maxWidth: textFrame.width,
+    maxHeight: textFrame.height
   };
   if (maxWidth) { params.maxWidth = maxWidth; }
   if (lineHeight) { params.lineHeight = lineHeight; }
   textFrame.print(params);
   textFrame.color([{ apply: 'xor', params: [colour] }]);
   if (rotation) {
-    textFrame.rotate(rotation);
+    textFrame.rotate({ deg: rotation, mode: true });
   }
-  frame.blit({ src: textFrame, x: pos[0]+offset[2], y: pos[1]+offset[3] });
+  frame.blit({
+    src: textFrame,
+    x: pos[0] + offset[2],
+    y: pos[1] + offset[3]
+  });
   // Return frame and textbox size
   return [frame, maxWidth ? Math.min(maxWidth, w) : w, h];
 }
@@ -59,7 +64,7 @@ export function renderText(frame, pos, font, size, colour, text, rotation=ROT.R0
 export function renderTextBox(frame, pos, width, lineHeight, fonts, size, colour, text, rotation=ROT.R0) {
   let textFrame = new Jimp({ width: frame.width, height: frame.height, color: 0x0 });
   // Calculate offset
-  // We offset by 10px in both directions to account for large characters (will break with non-orthogonal rotations)
+  // We offset by 20px in both directions to account for large characters (will break with non-orthogonal rotations)
   let offset = rotation == ROT.R90 ? [-20,20,-20,-20]
              : rotation == ROT.R180 ? [-20,-20,20,20]
              : rotation == ROT.R270 ? [20,-20,20,20]
@@ -151,11 +156,26 @@ function tokenise(raw) {
       nextToken = new TokenItalic();
       i += 3;
     } else {
-      let matches = raw.slice(i,raw.length).match(/^{(lineheight|lh)=(-?\d*)}/i);
+      let matches = raw.slice(i,raw.length).match(/^{(size|s)=([^}]*)}/i);
       if (matches) {
-        nextToken = new TokenLineSpacing(matches[2]);
+        nextToken = new TokenFontSize(matches[2]);
         i += matches[0].length;
-      } else {
+      }
+      if (!matches) {
+        matches = raw.slice(i,raw.length).match(/^{(lineheight|lh|h)=([^}]*)}/i);
+        if (matches) {
+          nextToken = new TokenLineSpacing(matches[2]);
+          i += matches[0].length;
+        }
+      }
+      if (!matches) {
+        matches = raw.slice(i,raw.length).match(/^{(vspace|v)=([^}]*)}/i);
+        if (matches) {
+          nextToken = new TokenVSpace(matches[2]);
+          i += matches[0].length;
+        }
+      }
+      if (!matches) {
         str += raw[i];
         i++;
       }
@@ -196,6 +216,7 @@ function newState(frame, startPos, pos, width, lineHeight, fonts, size, colour) 
     defaultLineHeight: lineHeight,
     fonts: fonts,
     size: size,
+    defaultSize: size,
     colour: colour,
   }
 }
@@ -270,17 +291,37 @@ class TokenItalic extends Token {
     return `<i>`;
   }
 }
-class TokenLineSpacing extends Token {
-  constructor(lineHeight) {
+class TokenNumber extends Token {
+  constructor(value) {
     super();
-    this.lineHeight = parseInt(lineHeight);
-    this.lineHeight = isNaN(this.lineHeight) ? null : this.lineHeight;
+    this.value = parseInt(value);
+    this.value = isNaN(this.value) ? null : this.value;
   }
+}
+class TokenFontSize extends TokenNumber {
   parse(state) {
-    state.lineHeight = state.lineHeight == null ? state.defaultLineHeight : this.lineHeight;
+    state.size = this.value == null ? state.defaultSize : this.value;
     return state;
   }
   toString() {
-    return `<lineheight=${this.lineHeight}>`;
+    return `<fontsize=${this.value}>`;
+  }
+}
+class TokenLineSpacing extends TokenNumber {
+  parse(state) {
+    state.lineHeight = this.value == null ? state.defaultLineHeight : this.value;
+    return state;
+  }
+  toString() {
+    return `<lineheight=${this.value}>`;
+  }
+}
+class TokenVSpace extends TokenNumber {
+  parse(state) {
+    state.pos = [state.startPos[0], state.pos[1] + this.value];
+    return state;
+  }
+  toString() {
+    return `<vspace=${this.value}>`;
   }
 }
