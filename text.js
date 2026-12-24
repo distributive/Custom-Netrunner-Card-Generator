@@ -1,4 +1,4 @@
-import { Jimp, HorizontalAlign, measureText, measureTextHeight } from "jimp";
+import { Jimp, HorizontalAlign, measureText, measureTextHeight, cssColorToHex } from "jimp";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -17,8 +17,11 @@ export const ROT = {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-export function renderText(frame, pos, font, size, colour, text, rotation=ROT.R0, alignment="l", maxWidth=null, lineHeight=null) {
-  text = decodeIcons(text);
+export function renderText(frame, pos, font, size, color, text, rotation=ROT.R0, alignment="l", maxWidth=null, lineHeight=null) {
+  if (!text) {
+    return;
+  }
+  text = text.toString();
   rotation = rotation ? rotation : ROT.R0;
   let rotated = ![ROT.R0, ROT.R180].includes(rotation);
   // Precalculate the size of the rendered text
@@ -46,7 +49,7 @@ export function renderText(frame, pos, font, size, colour, text, rotation=ROT.R0
   if (maxWidth) { params.maxWidth = maxWidth; }
   if (lineHeight) { params.lineHeight = lineHeight; }
   textFrame.print(params);
-  textFrame.color([{ apply: 'xor', params: [colour] }]);
+  textFrame.color([{ apply: 'xor', params: [color] }]);
   if (rotation) {
     textFrame.rotate({ deg: rotation, mode: true });
   }
@@ -61,7 +64,7 @@ export function renderText(frame, pos, font, size, colour, text, rotation=ROT.R0
 
 ////////////////////////////////////////////////////////////////////////////////
 
-export function renderTextBox(frame, pos, width, lineHeight, fonts, size, colour, text, rotation=ROT.R0) {
+export function renderTextBox(frame, pos, width, lineHeight, fonts, size, color, text, rotation=ROT.R0) {
   let textFrame = new Jimp({ width: frame.width, height: frame.height, color: 0x0 });
   // Calculate offset
   // We offset by 20px in both directions to account for large characters (will break with non-orthogonal rotations)
@@ -70,11 +73,11 @@ export function renderTextBox(frame, pos, width, lineHeight, fonts, size, colour
              : rotation == ROT.R270 ? [20,-20,20,20]
              : [20,20,-20,-20];
   // Parse input
-  let tokens = tokenise(decodeIcons(text));
+  let tokens = tokenise(text);
   // logTokens(tokens);
   let state = tokens.reduce(
     function(state, token) { return token.parse(state); },
-    newState(textFrame, [...offset], [...offset], width, lineHeight, fonts, size, colour)
+    newState(textFrame, [...offset], [...offset], width, lineHeight, fonts, size, color)
   );
   if (rotation) {
     textFrame.rotate(rotation);
@@ -84,41 +87,36 @@ export function renderTextBox(frame, pos, width, lineHeight, fonts, size, colour
   return [frame, width, state.pos[1]]
 }
 
-
-////////////////////////////////////////////////////////////////////////////////
-
-function decodeIcons(text) {
-  return text == null ? "" : text.toString()
-    .replaceAll("{credit}","")
-    .replaceAll("{c}","")
-    .replaceAll("{click}","")
-    .replaceAll("{recurring}","")
-    .replaceAll("{mu}","")
-    .replaceAll("{interrupt}","")
-    .replaceAll("{s}","")
-    .replaceAll("{sub}","")
-    .replaceAll("{subroutine}","")
-    .replaceAll("{trash}","")
-    .replaceAll("{link}","")
-    .replaceAll("{point}","")
-    .replaceAll("{points}","")
-    .replaceAll("{hb}","")
-    .replaceAll("{jinteki}","")
-    .replaceAll("{nbn}","")
-    .replaceAll("{weyland}","")
-    .replaceAll("{anarch}","")
-    .replaceAll("{criminal}","")
-    .replaceAll("{shaper}","")
-    .replaceAll("{u}","◆")
-    .replaceAll("{unique}","◆")
-    .replaceAll("→","")
-    .replaceAll("->","")
-    .replaceAll("=>","");
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 const WHITESPACE = [" ", "\t", "\n"];
+const ICON = {
+  credit: "",
+  c: "",
+  click: "",
+  recurring: "",
+  mu: "",
+  interrupt: "",
+  subroutine: "",
+  sub: "",
+  trash: "",
+  link: "",
+  points: "",
+  point: "",
+  hb: "",
+  jinteki: "",
+  nbn: "",
+  weyland: "",
+  anarch: "",
+  criminal: "",
+  shaper: "",
+  unique: "◆",
+  "→": "",
+  "->": "",
+  "=>": "",
+}
+
+////////////////////////////////////////////////////////////////////////////////
 
 function tokenise(raw) {
   let tokens = [];
@@ -126,67 +124,85 @@ function tokenise(raw) {
   let escaped = false;
   let unescape;
   for (let i = 0; i < raw.length;) {
-    let nextToken;
+    let nextTokens;
     unescape = true;
-    if (raw[i] == "\n") {
-      nextToken = new TokenNewLine();
+    if (escaped) {
+      str += raw[i];
       i++;
-    } else if (WHITESPACE.includes(raw[i])) {
-      nextToken = new TokenContent(raw[i]);
-      i++
-    } else if (raw[i] == "\\" && !escaped) {
-      escaped = true;
-      unescape = false;
-    } else if (raw.slice(i,2) == "\\n") {
-      nextToken = new TokenNewLine();
-      i += 2;
-    } else if (["\\b", "**"].includes(raw.slice(i,i+2))) {
-      nextToken = new TokenBold();
-      i += 2;
-    } else if (["{b}"].includes(raw.slice(i,i+3))) {
-      nextToken = new TokenBold();
-      i += 3;
-    } else if (["*", "_"].includes(raw.slice(i,i+1))) {
-      nextToken = new TokenItalic();
-      i++;
-    } else if (["\\i"].includes(raw.slice(i,i+2))) {
-      nextToken = new TokenItalic();
-      i += 2;
-    } else if (["{i}"].includes(raw.slice(i,i+3))) {
-      nextToken = new TokenItalic();
-      i += 3;
     } else {
-      let matches = raw.slice(i,raw.length).match(/^{(size|s)=([^}]*)}/i);
-      if (matches) {
-        nextToken = new TokenFontSize(matches[2]);
+      let matches = raw.slice(i,raw.length).match(/^(\n*)({[^}]*}|\[[^\]]*\]|<[^>]*>)(\n*)/i);
+      if (matches && matches[2].length > 2) {
+        let content = matches[2].slice(1, matches[2].length - 1).trim().toLowerCase();
+        if (content == "b") {
+          nextTokens = [new TokenBold()];
+        } else if (content == "i") {
+          nextTokens = [new TokenItalic()];
+        } else if (content == "u") {
+          nextTokens = [new TokenUnderline()];
+        } else {
+          let assign = content.match(/^([a-z]+) *= *(.+)$/);
+          if (assign) {
+            assign[2] = assign[2][0] == `"` && assign[2][assign[2].length-1] == `"` || assign[2][0] == `'` && assign[2][assign[2].length-1] == `'`
+              ? assign[2].slice(1, assign[2].length - 1).trim() : assign[2].trim();
+            if (["s", "size", "fontsize"].includes(assign[1])) {
+              nextTokens = [new TokenFontSize(assign[2])];
+            } else if (["h", "lh", "lineheight"].includes(assign[1])) {
+              nextTokens = [new TokenLineHeight(assign[2])];
+            } else if (["v", "vspace"].includes(assign[1])) {
+              nextTokens = [new TokenVSpace(assign[2])];
+              matches[1] = "";
+              matches[3] = "";
+            } else if (["c", "color", "colour"].includes(assign[1])) {
+              nextTokens = [new TokenColor(assign[2])];
+            }
+          }
+        }
+        if (nextTokens) {
+          nextTokens = [...matches[1]].map(_ => new TokenNewLine()).concat(nextTokens).concat([...matches[3]].map(_ => new TokenNewLine()));
+        } else if (ICON[content]) {
+          str += ICON[content];
+          nextTokens = [...(matches[1]+matches[3])].map(_ => new TokenNewLine());
+        } else {
+          str += matches[0];
+        }
         i += matches[0].length;
-      }
-      if (!matches) {
-        matches = raw.slice(i,raw.length).match(/^{(lineheight|lh|h)=([^}]*)}/i);
-        if (matches) {
-          nextToken = new TokenLineSpacing(matches[2]);
-          i += matches[0].length;
-        }
-      }
-      if (!matches) {
-        matches = raw.slice(i,raw.length).match(/^{(vspace|v)=([^}]*)}/i);
-        if (matches) {
-          nextToken = new TokenVSpace(matches[2]);
-          i += matches[0].length;
-        }
-      }
-      if (!matches) {
+      } else if (raw[i] == "\n") {
+        nextTokens = [new TokenNewLine()];
+        i++;
+      } else if (WHITESPACE.includes(raw[i])) {
+        nextTokens = [new TokenContent(raw[i])];
+        i++;
+      } else if (raw[i] == "\\") {
+        escaped = true;
+        unescape = false;
+        i++;
+      } else if (raw.slice(i,2) == "\\n") {
+        nextTokens = [new TokenNewLine()];
+        i += 2;
+      } else if (["\\b", "**"].includes(raw.slice(i,i+2))) {
+        nextTokens = [new TokenBold()];
+        i += 2;
+      } else if (["\\u", "__"].includes(raw.slice(i,i+2))) {
+        nextTokens = [new TokenUnderline()];
+        i += 2;
+      } else if (["\\i"].includes(raw.slice(i,i+2))) {
+        nextTokens = [new TokenItalic()];
+        i += 2;
+      } else if (["*", "_"].includes(raw.slice(i,i+1))) {
+        nextTokens = [new TokenItalic()];
+        i++;
+      } else {
         str += raw[i];
         i++;
       }
     }
     escaped = unescape ? false : escaped;
-    if (str.length > 0 && (nextToken || i >= raw.length)) {
+    if (str.length > 0 && (nextTokens || i >= raw.length)) {
       tokens.push(new TokenContent(str));
       str = "";
     }
-    if (nextToken) {
-      tokens.push(nextToken);
+    if (nextTokens) {
+      tokens = tokens.concat(nextTokens);
     }
   }
   return tokens;
@@ -204,10 +220,11 @@ function logTokens(tokens) {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-function newState(frame, startPos, pos, width, lineHeight, fonts, size, colour) {
+function newState(frame, startPos, pos, width, lineHeight, fonts, size, color) {
   return {
     bold: false,
     italic: false,
+    underline: false,
     frame: frame,
     startPos: startPos,
     pos: pos,
@@ -217,7 +234,7 @@ function newState(frame, startPos, pos, width, lineHeight, fonts, size, colour) 
     fonts: fonts,
     size: size,
     defaultSize: size,
-    colour: colour,
+    color: color,
   }
 }
 
@@ -252,6 +269,7 @@ class TokenContent extends Token {
     let params = {
       font: font,
       size: state.size,
+      color: state.color,
       x: state.pos[0],
       y: state.pos[1],
       text: { text: this.content, alignmentX: HorizontalAlign.LEFT },
@@ -291,11 +309,26 @@ class TokenItalic extends Token {
     return `<i>`;
   }
 }
+class TokenUnderline extends Token {
+  parse(state) {
+    state.underline = !state.underline;
+    return state;
+  }
+  toString() {
+    return `<u>`;
+  }
+}
 class TokenNumber extends Token {
   constructor(value) {
     super();
     this.value = parseInt(value);
     this.value = isNaN(this.value) ? null : this.value;
+  }
+}
+class TokenString extends Token {
+  constructor(value) {
+    super();
+    this.value = value.toString();
   }
 }
 class TokenFontSize extends TokenNumber {
@@ -307,7 +340,7 @@ class TokenFontSize extends TokenNumber {
     return `<fontsize=${this.value}>`;
   }
 }
-class TokenLineSpacing extends TokenNumber {
+class TokenLineHeight extends TokenNumber {
   parse(state) {
     state.lineHeight = this.value == null ? state.defaultLineHeight : this.value;
     return state;
@@ -323,5 +356,16 @@ class TokenVSpace extends TokenNumber {
   }
   toString() {
     return `<vspace=${this.value}>`;
+  }
+}
+class TokenColor extends TokenString {
+  parse(state) {
+    let match = this.value.match(/^#([a-z0-9]{3,4}|[a-z0-9]{6}|[a-z0-9]{8})$/i)
+    let color = match ? this.value : cssColorToHex(this.value);
+    state.color = color ? color : "black";
+    return state;
+  }
+  toString() {
+    return `<color=${this.value}>`;
   }
 }
