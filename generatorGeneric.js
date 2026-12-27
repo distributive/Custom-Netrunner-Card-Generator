@@ -1,5 +1,6 @@
 import { Jimp, ResizeStrategy } from "jimp";
-import { ALIGNMENTS, ROT, renderText, renderTextBox } from "./text.js";
+import { generateArt, parseArtParams } from "./generator.js";
+import { ALIGNMENT, ROT, renderText, renderTextBox } from "./text.js";
 import { FONT, FONT_FAMILY } from "./fonts.js";
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -44,13 +45,9 @@ function parse(params) {
   params.defaultSizeFT = params.defaultSizeFT ? parseInt(params.defaultSizeFT.toString().slice(0,4)) : null;
   params.defaultLineHeightFT = params.defaultLineHeightFT ? parseInt(params.defaultLineHeightFT.toString().slice(0,4)) : null;
   params.leadingVSpaceFT = params.leadingVSpaceFT ? parseInt(params.leadingVSpaceFT.toString().slice(0,4)) : null;
-  params.illustrator = params.illustrator ? params.illustrator.toString().slice(0,1024) : "";
-  params.artLink = params.artLink ? params.artLink.toString().slice(0,2048) : "";
-  let artW = params.artW ? params.artW.toString().trim().slice(0,16) : null;
-  params.artW = artW ? artW.match(/\d+ *% *$/) ? `${artW.match(/\d+/)[0]}%` : parseInt(artW) : null;
-  params.artX = params.artX ? parseInt(params.artX.toString().slice(0,16)) : 0;
-  params.artY = params.artY ? parseInt(params.artY.toString().slice(0,16)) : 0;
-  params.artR = params.artR ? parseInt(params.artR.toString().slice(0,16)) : 0;
+  params.footer = params.footer ? params.footer.toString().slice(0,1024) : "";
+  params.footerAlignment = params.footerAlignment ? params.footerAlignment.toString().slice(0,1) : "l";
+  params = parseArtParams(params);
   return params;
 }
 
@@ -114,32 +111,10 @@ export async function generate(params, fileName) {
     out = out.blit({ src: value, x: 0, y: 0 });
   }
   if (params.artLink) {
-    try {
-      let art = await Jimp.read(params.artLink, {
-        "image/png": { maxResolutionInMP: 100, maxMemoryUsageInMB: 64 },
-        "image/jpeg": { maxResolutionInMP: 100, maxMemoryUsageInMB: 64 },
-        "image/gif": { maxResolutionInMP: 100 },
-        "image/tiff": { maxResolutionInMP: 100 },
-        "image/bmp": { maxResolutionInMP: 100 },
-      });
-      // artW can be a percentage, defaults to frame width
-      let newWidth = params.artW ? typeof params.artW == "number"
-        ? params.artW
-        : params.artW.match(/\d+/)[0] / 100 * frame.width : out.width;
-      let newHeight = (newWidth * art.height) / art.width;
-      art.resize({
-        w: newWidth,
-        h: newHeight,
-        mode: ResizeStrategy.bezierInterpolation,
-        premultiplyAlpha: true
-      });
-      art.rotate(-params.artR);
-      let offsetX = (newWidth - art.width) / 2;
-      let offsetY = (newHeight - art.height) / 2;
-      out = out.blit({ src: art, x: params.artX + offsetX, y: params.artY + offsetY });
-    } catch(err) {
-      console.error("Failed to load art");
-      console.error(err);
+    let art = await generateArt(params, out.width, out.height);
+    if (art) {
+      out = art.blit({ src: out, x: 0, y: 0 });
+    } else {
       error = "Could not read art file";
     }
   }
@@ -188,11 +163,15 @@ export async function generate(params, fileName) {
       params.leftText || params.leftSubtext,
     );
   }
-  // if (params.illustrator) {
-  //   console.log(`Rendering illustrator: ${params.illustrator}`);
-  //   renderIllustrator(out, params.illustrator,
-  //     params.valueTL, params.valueTR, params.valueBL, params.valueBR);
-  // }
+  if (params.footer) {
+    console.log(`Rendering footer: ${params.footer}`);
+    renderFooter(out, params.footer,
+      params.rightText || params.rightSubtext,
+      params.bottomText || params.bottomSubtext,
+      params.leftText || params.leftSubtext,
+      params.footerAlignment
+    );
+  }
   // Save
   console.log("Saving...");
   await out.write(`./static/generated/${fileName}`);
@@ -277,7 +256,12 @@ function renderCardText(
   return frame;
 }
 
-function renderIllustrator(frame, cardType, illustrator) {
-  renderText(frame, [170,1032], FONT.fMonkirta, 20, "white", `Illus. ${illustrator}`, null, "l", 600, 28);
+function renderFooter(frame, footer, r, b, l, alignment="l") {
+  let x =
+      alignment == "r" ? (r ? -214 : -100)
+    : alignment == "c" ? (l && !r ? 57 : !l && r ? -57 : 0)
+    : (l ? 214 : 100);
+  let y = b ? 894 : 1008;
+  renderText(frame, [x,1008], FONT.fMonkirta, 20, "black", footer, null, alignment);
   return frame;
 }

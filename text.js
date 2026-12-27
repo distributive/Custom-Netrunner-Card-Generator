@@ -2,7 +2,7 @@ import { Jimp, HorizontalAlign, measureText, measureTextHeight, cssColorToHex } 
 
 ////////////////////////////////////////////////////////////////////////////////
 
-export const ALIGNMENTS = {
+export const ALIGNMENT = {
   "l": HorizontalAlign.LEFT,
   "c": HorizontalAlign.CENTER,
   "r": HorizontalAlign.RIGHT,
@@ -17,9 +17,31 @@ export const ROT = {
 
 ////////////////////////////////////////////////////////////////////////////////
 
+function getOffset(rotation, alignment) {
+  // We offset by 20px in both directions to account for large characters (will break with non-orthogonal rotations)
+  if (alignment == "r") {
+    return rotation == ROT.R90  ? [ 20,-20,-20,-20]
+         : rotation == ROT.R180 ? [-20, 20,-20, 20]
+         : rotation == ROT.R270 ? [-20, 20,-20,-20]
+         :                        [-20, 20, 20,-20];
+  }
+  if (alignment == "c") {
+    return rotation == ROT.R90  ? [0,-20, 0,-20]
+         : rotation == ROT.R180 ? [0, 20, 0, 20]
+         : rotation == ROT.R270 ? [0, 20, 0,-20]
+         :                        [0, 20, 0,-20];
+  }
+  return rotation == ROT.R90  ? [20,-20,-20,-20]
+       : rotation == ROT.R180 ? [20, 20, 20, 20]
+       : rotation == ROT.R270 ? [20, 20, 20,-20]
+       :                        [20, 20,-20,-20];
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
 export function renderText(frame, pos, font, size, color, text, rotation=ROT.R0, alignment="l", maxWidth=null, lineHeight=null) {
   if (!text) {
-    return;
+    return [frame, 0, 0];
   }
   text = text.toString();
   rotation = rotation ? rotation : ROT.R0;
@@ -30,11 +52,7 @@ export function renderText(frame, pos, font, size, color, text, rotation=ROT.R0,
   let w = measureText(font, text, options);
   let h = measureTextHeight(font, text, maxWidth, options);
   // Calculate offset
-  // We offset by 20px in both directions to account for large characters (will break with non-orthogonal rotations)
-  let offset = rotation == ROT.R90 ? [20,-20,-20,-20]
-             : rotation == ROT.R180 ? [20,20,20,20]
-             : rotation == ROT.R270 ? [20,20,20,-20]
-             : [20,20,-20,-20];
+  let offset = getOffset(rotation, alignment);
   // Render text
   let textFrame = new Jimp({ width: rotated ? frame.height : frame.width, height: rotated ? frame.width : frame.height, color: 0x0 });
   let params = {
@@ -42,7 +60,7 @@ export function renderText(frame, pos, font, size, color, text, rotation=ROT.R0,
     size: size,
     x: rotated ? offset[1] : offset[0],
     y: rotated ? offset[0] : offset[1],
-    text: { text: text, alignmentX: ALIGNMENTS[alignment] },
+    text: { text: text, alignmentX: ALIGNMENT[alignment] },
     maxWidth: textFrame.width,
     maxHeight: textFrame.height
   };
@@ -111,6 +129,8 @@ const ICON = {
   criminal: "",
   shaper: "",
   unique: "◆",
+}
+const RAW_ICON = {
   "→": "",
   "->": "",
   "=>": "",
@@ -119,6 +139,9 @@ const ICON = {
 ////////////////////////////////////////////////////////////////////////////////
 
 function tokenise(raw) {
+  Object.keys(RAW_ICON).forEach((icon) => {
+    raw = raw.replace(icon, RAW_ICON[icon]);
+  });
   let tokens = [];
   let str = "";
   let escaped = false;
@@ -160,8 +183,7 @@ function tokenise(raw) {
         if (nextTokens) {
           nextTokens = [...matches[1]].map(_ => new TokenNewLine()).concat(nextTokens).concat([...matches[3]].map(_ => new TokenNewLine()));
         } else if (ICON[content]) {
-          str += ICON[content];
-          nextTokens = [...(matches[1]+matches[3])].map(_ => new TokenNewLine());
+          nextTokens = [...matches[1]].map(_ => new TokenNewLine()).concat([new TokenContent(ICON[content])]).concat([...matches[3]].map(_ => new TokenNewLine()));
         } else {
           str += matches[0];
         }

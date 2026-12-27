@@ -1,6 +1,6 @@
 import { Jimp, ResizeStrategy } from "jimp";
-import { loadTTF } from "jimp/load-ttf";
-import { ALIGNMENTS, ROT, renderText, renderTextBox } from "./text.js";
+import { generateArt, parseArtParams } from "./generator.js";
+import { ALIGNMENT, ROT, renderText, renderTextBox } from "./text.js";
 import { FONT, FONT_FAMILY } from "./fonts.js";
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -45,6 +45,8 @@ function parse(params) {
   params.baseLink = params.baseLink ? params.baseLink.toString().slice(0,4) : "0";
   params.uniqueness = params.uniqueness ? params.uniqueness.toString().trim().slice(0,4).toLowerCase() == "true" : false;
   params.subtypes = params.subtypes ? params.subtypes.toString().slice(0,256) : "";
+  params.title = params.title ? params.title.toString().slice(0,256) : "";
+  params.subtitle = params.subtitle ? params.subtitle.toString().slice(0,256) : "";
   params.text = params.text ? params.text.toString().slice(0,2048) : "";
   params.flavourText = params.flavourText ? params.flavourText.toString().slice(0,1024) : "";
   params.defaultSize = params.defaultSize ? parseInt(params.defaultSize.toString().slice(0,4)) : null;
@@ -54,12 +56,7 @@ function parse(params) {
   params.defaultLineHeightFT = params.defaultLineHeightFT ? parseInt(params.defaultLineHeightFT.toString().slice(0,4)) : null;
   params.leadingVSpaceFT = params.leadingVSpaceFT ? parseInt(params.leadingVSpaceFT.toString().slice(0,4)) : null;
   params.illustrator = params.illustrator ? params.illustrator.toString().slice(0,1024) : "";
-  params.artLink = params.artLink ? params.artLink.toString().slice(0,2048) : "";
-  let artW = params.artW ? params.artW.toString().trim().slice(0,16) : null;
-  params.artW = artW ? artW.match(/\d+ *% *$/) ? `${artW.match(/\d+/)[0]}%` : parseInt(artW) : null;
-  params.artX = params.artX ? parseInt(params.artX.toString().slice(0,16)) : 0;
-  params.artY = params.artY ? parseInt(params.artY.toString().slice(0,16)) : 0;
-  params.artR = params.artR ? parseInt(params.artR.toString().slice(0,16)) : 0;
+  params = parseArtParams(params);
   return params;
 }
 
@@ -68,39 +65,15 @@ export async function generate(params, fileName) {
   let error = null;
   // Load base image
   console.log("Generating frame...");
-  const frame = await Jimp.read(`generator/img/netrunner/${params.faction.toLowerCase()}-${params.cardType.toLowerCase()}.png`);
-  let out = new Jimp({ width: frame.width, height: frame.height, color: 0x0 });
+  let out = await Jimp.read(`generator/img/netrunner/${params.faction.toLowerCase()}-${params.cardType.toLowerCase()}.png`);
   if (params.artLink) {
-    try {
-      let art = await Jimp.read(params.artLink, {
-        "image/png": { maxResolutionInMP: 100, maxMemoryUsageInMB: 64 },
-        "image/jpeg": { maxResolutionInMP: 100, maxMemoryUsageInMB: 64 },
-        "image/gif": { maxResolutionInMP: 100 },
-        "image/tiff": { maxResolutionInMP: 100 },
-        "image/bmp": { maxResolutionInMP: 100 },
-      });
-      // artW can be a percentage, defaults to frame width
-      let newWidth = params.artW ? typeof params.artW == "number"
-        ? params.artW
-        : params.artW.match(/\d+/)[0] / 100 * frame.width : out.width;
-      let newHeight = (newWidth * art.height) / art.width;
-      art.resize({
-        w: newWidth,
-        h: newHeight,
-        mode: ResizeStrategy.bezierInterpolation,
-        premultiplyAlpha: true
-      });
-      art.rotate(-params.artR);
-      let offsetX = (newWidth - art.width) / 2;
-      let offsetY = (newHeight - art.height) / 2;
-      out = out.blit({ src: art, x: params.artX + offsetX, y: params.artY + offsetY });
-    } catch(err) {
-      console.error("Failed to load art");
-      console.error(err);
+    let art = await generateArt(params, out.width, out.height);
+    if (art) {
+      out = art.blit({ src: out, x: 0, y: 0 });
+    } else {
       error = "Could not read art file";
     }
   }
-  out = out.blit({ src: frame, x: 0, y: 0 });
   // Render details
   console.log(`Rendering cost: ${params.cost}`);
   renderCost(out, params.cardType, params.cost);
@@ -116,19 +89,8 @@ export async function generate(params, fileName) {
   }
   console.log(`Rendering agenda stats: ${params.advancementRequirement}, ${params.agendaPoints}`);
   renderAgendaStats(out, params.cardType, params.advancementRequirement, params.agendaPoints);
-  if (params.title) {
-    console.log(`Rendering title: ${params.title}`);
-    if (["runner-identity", "corp-identity"].includes(params.cardType)) {
-      let data = params.title.includes(": ")
-        ? params.title.split(": ")
-        : [params.title, ""];
-      const title = data[0];
-      const subtitle = data.slice(1).join(": ");
-      await renderTitle(out, params.cardType, params.uniqueness, params.title, params.subtitle);
-    } else {
-      await renderTitle(out, params.cardType, params.uniqueness, params.title);
-    }
-  }
+  console.log(`Rendering title: ${params.title}, ${params.subtitle}`);
+  await renderTitle(out, params.cardType, params.uniqueness, params.title, params.subtitle);
   console.log(`Rendering identity stats: ${params.minDeckSize}, ${params.influence}, ${params.baseLink}, ${params.mu}`);
   if (["runner-identity", "corp-identity"].includes(params.cardType)) {
     renderIdentityStats(out, params.cardType, params.minDeckSize, params.influence, params.baseLink, params.mu);
